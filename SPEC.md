@@ -1,52 +1,52 @@
 # Discrete Complex Physical AI Specification v0.1
 
-## 1. 目的
+## 1. Purpose
 
-本仕様は、離散型複素数線形代数型の物理AIモデルを、製造業・制御系で使える標準ユニットとして定義する。
+This specification defines a discrete-complex linear-algebra physical AI model as a standard unit usable in manufacturing and control systems.
 
-学習は外部で行う。標準ユニットは、規格化されたオーダーパラメータを受け取り、決定的な推論だけを実行する。
+Learning is done externally. The standard unit receives standardized order parameters and executes deterministic inference only.
 
-## 2. 基本シンボル
+## 2. Basic symbol
 
-1要素は6ビットの離散複素数シンボルである。
+One element is a 6-bit discrete complex symbol.
 
-| 項目 | ビット | 値 |
+| Item | Bits | Value |
 |---|---:|---|
-| 位相 | 4 | 0から15 |
-| 振幅 | 2 | 0から3 |
+| Phase | 4 | 0 to 15 |
+| Amplitude | 2 | 0 to 3 |
 
-シンボルコードは `(phase << 2) | amplitude` とする。
+The symbol code is `(phase << 2) | amplitude`.
 
-位相は複素平面上の16方向を表す。振幅0は無信号を表し、その場合の位相は0に正規化する。
+Phase represents 16 directions on the complex plane. Amplitude 0 represents no signal, in which case the phase is normalized to 0.
 
-## 3. 標準ユニット
+## 3. Standard unit
 
-| 項目 | 値 |
+| Item | Value |
 |---|---:|
-| 状態要素数 | 256 |
-| 1要素あたりの接続数 | 32 |
-| 入力チャンネル | 32 |
-| 出力チャンネル | 32 |
-| 更新 | 同期更新、1tick |
-| 状態保持 | 現在状態と1tick前状態 |
+| State elements | 256 |
+| Connections per element | 32 |
+| Input channels | 32 |
+| Output channels | 32 |
+| Update | Synchronous update, 1 tick |
+| State retention | Current state and state from 1 tick ago |
 
-規模を拡大する場合は、標準ユニットを複数接続し、状態シンボルを通信で交換する。
+To scale up, connect multiple standard units and exchange state symbols by communication.
 
-## 4. 重み
+## 4. Weights
 
-1接続の重みは1バイトである。
+The weight of one connection is 1 byte.
 
-| ビット | 意味 |
+| Bits | Meaning |
 |---|---|
-| 7 | 遅延。0は現在状態、1は1tick前状態 |
-| 6から4 | 振幅。0から7。0は切断 |
-| 3から0 | 位相回転。0から15 |
+| 7 | Delay. 0 is the current state, 1 is the state from 1 tick ago |
+| 6 to 4 | Amplitude. 0 to 7. 0 is disconnected |
+| 3 to 0 | Phase rotation. 0 to 15 |
 
-接続先は状態番号を表す1バイトで指定する。
+The connection destination is specified by 1 byte representing the state number.
 
-## 5. 更新則
+## 5. Update rule
 
-状態要素 `i` の次状態は次式で定める。
+The next state of state element `i` is defined by the following equation.
 
 ```text
 x_i(t+1) = Q(
@@ -55,106 +55,106 @@ x_i(t+1) = Q(
 )
 ```
 
-ここで `w_ij` は状態接続、`v_ik` は入力接続、`u_k` は入力シンボル、`Q` は量子化である。
+Here `w_ij` is a state connection, `v_ik` is an input connection, `u_k` is an input symbol, and `Q` is quantization.
 
-複素数の回転は位相の加算を16で割った余りとして計算する。回転後のI/Q値は64通りの表引きで得る。蓄積は整数加算で行う。
+Complex rotation is calculated as the remainder of phase addition divided by 16. Rotated I/Q values are obtained from a 64-entry lookup table. Accumulation is done by integer addition.
 
-## 6. 量子化
+## 6. Quantization
 
-I/Q蓄積器の大きさを `r` とする。単位ベクトルの大きさは256とする。
+Let `r` be the magnitude of the I/Q accumulator. The magnitude of the unit vector is 256.
 
-| 条件 | 出力振幅 |
+| Condition | Output amplitude |
 |---|---:|
 | `r < 128 << gain_shift` | 0 |
 | `r < 384 << gain_shift` | 1 |
 | `r < 640 << gain_shift` | 2 |
-| それ以外 | 3 |
+| Otherwise | 3 |
 
-出力位相は、蓄積ベクトルの角度に最も近い16位相とする。`gain_shift` は0から7の範囲で、オーダーパラメータに含める。
+The output phase is the closest of the 16 phases to the angle of the accumulation vector. `gain_shift` is in the range 0 to 7 and is included in the order parameters.
 
-量子化により、状態と出力は構造的に有界である。
+By quantization, the state and output are structurally bounded.
 
-## 7. 入出力
+## 7. Input and output
 
-入力は32チャンネルのシンボルである。各チャンネルは、接続先状態と1バイト重みを持つ入力マップで定義する。
+Input is symbols on 32 channels. Each channel is defined by an input map with a destination state and a 1-byte weight.
 
-出力は32チャンネルのシンボルである。各チャンネルは、読み出し元状態と1バイト重みを持つ出力マップで定義する。出力重みの位相は回転を与え、振幅0は出力を無効化する。出力振幅は読み出し元状態の振幅を保持する。
+Output is symbols on 32 channels. Each channel is defined by an output map with a source state and a 1-byte weight. The phase of the output weight gives rotation, and amplitude 0 disables the output. The output amplitude retains the amplitude of the source state.
 
-スカラーセンサー値は、符号を位相0または8、大きさを振幅として符号化できる。I/Qセンサー値は最も近いシンボルへ量子化する。
+A scalar sensor value can be encoded with its sign as phase 0 or 8 and its magnitude as amplitude. An I/Q sensor value is quantized to the closest symbol.
 
-## 8. パラメータ形式
+## 8. Parameter format
 
-バイナリパラメータは20バイトのヘッダーとペイロードからなる。数値はリトルエンディアンである。
+Binary parameters consist of a 20-byte header and a payload. Numbers are little-endian.
 
-| 項目 | サイズ |
+| Item | Size |
 |---|---:|
-| マジック `DCP1` | 4バイト |
-| バージョン | 1バイト |
-| 状態要素数 | 2バイト |
-| 接続数 | 1バイト |
-| 入力チャンネル数 | 1バイト |
-| 出力チャンネル数 | 1バイト |
-| gain_shift | 1バイト |
-| 予約 | 1バイト |
-| ペイロード長 | 4バイト |
-| ペイロードCRC32 | 4バイト |
+| Magic `DCP1` | 4 bytes |
+| Version | 1 byte |
+| State elements | 2 bytes |
+| Connections | 1 byte |
+| Input channels | 1 byte |
+| Output channels | 1 byte |
+| gain_shift | 1 byte |
+| Reserved | 1 byte |
+| Payload length | 4 bytes |
+| Payload CRC32 | 4 bytes |
 
-ペイロードは次の順序である。
+The payload is in the following order.
 
-1. 接続先: 256 x 32バイト
-2. 重み: 256 x 32バイト
-3. 入力マップ: 32 x 2バイト
-4. 出力マップ: 32 x 2バイト
+1. Connection destinations: 256 x 32 bytes
+2. Weights: 256 x 32 bytes
+3. Input map: 32 x 2 bytes
+4. Output map: 32 x 2 bytes
 
-合計ペイロードは16,512バイトである。
+The total payload is 16,512 bytes.
 
-## 9. 通信形式
+## 9. Communication format
 
-状態の位相は2要素で1バイト、振幅は4要素で1バイトに詰める。256要素の状態は192バイトになる。
+State phases are packed 2 elements per byte, and amplitudes 4 elements per byte. A 256-element state is 192 bytes.
 
-状態フレームは次を含む。
+A state frame contains the following.
 
-| 項目 | サイズ |
+| Item | Size |
 |---|---:|
-| マジック `DP` | 2バイト |
-| バージョン | 1バイト |
-| シーケンス番号 | 2バイト |
-| タイムスタンプms | 4バイト |
-| ペイロード長 | 2バイト |
-| 状態ペイロード | 192バイト |
-| CRC16-CCITT | 2バイト |
+| Magic `DP` | 2 bytes |
+| Version | 1 byte |
+| Sequence number | 2 bytes |
+| Timestamp ms | 4 bytes |
+| Payload length | 2 bytes |
+| State payload | 192 bytes |
+| CRC16-CCITT | 2 bytes |
 
-実運用では、変化した要素だけを差分送信してもよい。差分形式は用途側の通信規格に合わせて定義する。
+In actual operation, only changed elements may be sent differentially. The differential format is defined according to the communication specification on the application side.
 
-## 10. 学習とオーダー
+## 10. Learning and orders
 
-学習は外部で行う。連続複素数モデルで学習した場合は、各行の強い接続を最大32本まで選び、位相と振幅を本仕様へ量子化する。
+Learning is done externally. When learning with a continuous complex model, select up to 32 strong connections per row and quantize phase and amplitude to this specification.
 
-オーダーの納品物は次を基本とする。
+Order deliverables basically consist of the following.
 
-- バイナリパラメータ
-- JSON形式パラメータ
-- ビット単位で一致するテストベクター
-- 安定性と出力範囲の検証結果
-- 対象設備での実機検証結果
+- Binary parameters
+- JSON-format parameters
+- Bit-exact test vectors
+- Verification results for stability and output range
+- On-device verification results on the target equipment
 
-## 11. チップ実装
+## 11. Chip implementation
 
-推論に必要な演算は次に限られる。
+The operations required for inference are limited to the following.
 
-- 4ビット位相加算
-- 64通りI/Q表引き
-- 整数加算
-- 角度区間判定と比較による量子化
+- 4-bit phase addition
+- 64-entry I/Q lookup
+- Integer addition
+- Quantization by angle-sector determination and comparison
 
-浮動小数点演算、指数関数、割り算、汎用掛け算器は不要である。1tickの処理時間は固定化でき、制御系で要求される決定的応答に合わせやすい。
+No floating-point arithmetic, exponential functions, division, or general-purpose multipliers are needed. The processing time for 1 tick can be fixed, making it easy to match the deterministic response required in control systems.
 
-## 12. 安全側の性質
+## 12. Safety-side properties
 
-- 状態振幅は最大3に制限される
-- 出力振幅は最大3に制限される
-- 無効な入力チャンネルは重み振幅0で切断できる
-- パラメータはCRCで破損を検出する
-- 通信フレームはCRC16で破損を検出する
+- State amplitude is limited to a maximum of 3
+- Output amplitude is limited to a maximum of 3
+- Invalid input channels can be disconnected with weight amplitude 0
+- Parameters detect corruption by CRC
+- Communication frames detect corruption by CRC16
 
-設備側では、別途ウォッチドッグと安全状態への遷移を設けること。
+On the equipment side, separately provide a watchdog and transition to a safe state.
