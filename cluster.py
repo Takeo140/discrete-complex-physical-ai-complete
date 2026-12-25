@@ -11,6 +11,7 @@ from model import (
     DiscreteComplexPhysicalAI,
     Symbol,
     SymbolLike,
+    _codes_list,
     pack_state_frame,
     unpack_state_frame,
 )
@@ -56,13 +57,13 @@ class MultiUnitCluster:
         self.links = list(links)
         self._sequence = 0
         self._last_outputs: Dict[str, List[Symbol]] = {
-            name: [Symbol(0, 0)] * OUTPUT_CHANNELS for name in self.units
+            name: [Symbol.from_code(0)] * OUTPUT_CHANNELS for name in self.units
         }
 
     def reset(self) -> None:
         for name, unit in self.units.items():
             unit.reset()
-            self._last_outputs[name] = [Symbol(0, 0)] * OUTPUT_CHANNELS
+            self._last_outputs[name] = [Symbol.from_code(0)] * OUTPUT_CHANNELS
         self._sequence = 0
 
     def step(
@@ -72,21 +73,21 @@ class MultiUnitCluster:
     ) -> Tuple[Dict[str, List[Symbol]], Dict[str, bytes]]:
         """Execute one synchronous tick across all units and return (outputs, state_frames)."""
         ext = external_inputs or {}
-        pending: Dict[str, List[SymbolLike]] = {}
+        pending: Dict[str, List[int]] = {}
         for name in self.units:
             if name in ext:
-                items = list(ext[name])
+                items = _codes_list(ext[name])
                 if len(items) != INPUT_CHANNELS:
                     raise ValueError(f"external inputs for {name} must have {INPUT_CHANNELS} symbols")
-                pending[name] = [s if isinstance(s, Symbol) else Symbol.from_code(s) for s in items]
+                pending[name] = items
             else:
-                pending[name] = [Symbol(0, 0)] * INPUT_CHANNELS
+                pending[name] = [0] * INPUT_CHANNELS
 
         # Exchange state symbols via CRC16-protected DP frames from the previous tick
         frames: Dict[str, bytes] = {}
         unpacked_states: Dict[str, List[Symbol]] = {}
         for name, unit in self.units.items():
-            frame = pack_state_frame(unit.state, self._sequence & 0xFFFF, timestamp_ms & 0xFFFFFFFF)
+            frame = pack_state_frame(unit.state_codes, self._sequence & 0xFFFF, timestamp_ms & 0xFFFFFFFF)
             frames[name] = frame
             _seq, _ts, state_symbols = unpack_state_frame(frame)
             unpacked_states[name] = state_symbols
@@ -99,9 +100,9 @@ class MultiUnitCluster:
                 state_idx, w_phase, w_amp = src_unit._outputs[s_ch]
                 sym = src_state[state_idx]
                 if w_amp == 0 or sym.amplitude == 0:
-                    routed = Symbol(0, 0)
+                    routed = 0
                 else:
-                    routed = Symbol((sym.phase + w_phase + link.phase_offset) & 0x0F, sym.amplitude)
+                    routed = (((sym.phase + w_phase + link.phase_offset) & 0x0F) << 2) | sym.amplitude
                 pending[link.dst_unit][d_ch] = routed
 
         outputs: Dict[str, List[Symbol]] = {}

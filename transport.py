@@ -23,6 +23,7 @@ from model import (
     DiscreteComplexPhysicalAI,
     Symbol,
     SymbolLike,
+    _codes_list,
     pack_state_frame,
     unpack_state_frame,
 )
@@ -37,7 +38,7 @@ def encode_adaptive_frame(
     timestamp_ms: int,
 ) -> Tuple[str, bytes]:
     """Encode using DD delta frame when strictly smaller than the 205B DP full frame."""
-    curr_list = [s if isinstance(s, Symbol) else Symbol.from_code(s) for s in current_state]
+    curr_list = _codes_list(current_state)
     full_frame = pack_state_frame(curr_list, sequence, timestamp_ms)
     if previous_state is None:
         return "DP", full_frame

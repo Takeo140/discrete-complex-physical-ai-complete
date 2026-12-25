@@ -14,6 +14,7 @@ from model import (
     Symbol,
     SymbolLike,
     _check_int,
+    _codes_list,
     crc16_ccitt,
 )
 
@@ -30,10 +31,10 @@ def encode_scalar(value: float, full_scale: float = 1.0) -> Symbol:
         raise ValueError("full_scale must be positive")
     ratio = abs(value) / full_scale
     if ratio < 0.125:
-        return Symbol(0, 0)
+        return Symbol.from_code(0)
     amplitude = max(1, min(3, int(math.floor(ratio * 3.0 + 0.5))))
     phase = 0 if value >= 0 else 8
-    return Symbol(phase, amplitude)
+    return Symbol.from_code((phase << 2) | amplitude)
 
 
 def decode_scalar(symbol: SymbolLike, full_scale: float = 1.0) -> float:
@@ -51,11 +52,11 @@ def encode_iq(i_value: float, q_value: float, full_scale: float = 1.0) -> Symbol
         raise ValueError("full_scale must be positive")
     ratio = math.hypot(i_value, q_value) / full_scale
     if ratio < 0.125:
-        return Symbol(0, 0)
+        return Symbol.from_code(0)
     amplitude = max(1, min(3, int(math.floor(ratio * 3.0 + 0.5))))
     angle = math.atan2(q_value, i_value)
     phase = int(math.floor(angle / (2.0 * math.pi) * PHASES + 0.5)) % PHASES
-    return Symbol(phase, amplitude)
+    return Symbol.from_code((phase << 2) | amplitude)
 
 
 def decode_iq(symbol: SymbolLike, full_scale: float = 1.0) -> Tuple[float, float]:
@@ -93,8 +94,8 @@ def pack_delta_frame(
     """Pack only changed state elements as (index, symbol_code) pairs with CRC16."""
     _check_int("sequence", sequence, 0, 0xFFFF)
     _check_int("timestamp_ms", timestamp_ms, 0, 0xFFFFFFFF)
-    prev_codes = [_to_symbol(s).code for s in previous_state]
-    curr_codes = [_to_symbol(s).code for s in current_state]
+    prev_codes = _codes_list(previous_state)
+    curr_codes = _codes_list(current_state)
     if len(prev_codes) != len(curr_codes) or len(curr_codes) > 256:
         raise ValueError("states must have matching lengths up to 256 elements")
     payload = bytearray()
@@ -125,7 +126,7 @@ def unpack_delta_frame(
     expected_crc = struct.unpack_from("<H", data, len(data) - 2)[0]
     if crc16_ccitt(data[:-2]) != expected_crc:
         raise ValueError("delta frame CRC mismatch")
-    codes = [_to_symbol(s).code for s in base_state]
+    codes = _codes_list(base_state)
     if len(codes) != state_size:
         raise ValueError(f"base_state must contain {state_size} symbols")
     payload = data[FRAME_HEADER.size : FRAME_HEADER.size + payload_len]
@@ -133,5 +134,8 @@ def unpack_delta_frame(
         index = payload[offset]
         if index >= state_size:
             raise ValueError(f"delta index out of range: {index}")
-        codes[index] = Symbol.from_code(payload[offset + 1]).code
+        code = payload[offset + 1]
+        if code > 63:
+            raise ValueError("symbol code must be between 0 and 63")
+        codes[index] = code
     return sequence, timestamp_ms, [Symbol.from_code(c) for c in codes]
