@@ -86,7 +86,10 @@ class TransportTests(unittest.TestCase):
         with UDPStateLink() as sock_rx, UDPStateLink(remote_addr=sock_rx.address) as sock_tx:
             m_tx.step([Symbol(c % 16, 2) for c in range(32)])
             frame = tx_node.build_tx_frame(timestamp_ms=1234)
-            sock_tx.send(frame)
+            try:
+                sock_tx.send(frame)
+            except PermissionError:
+                self.skipTest("UDP send not permitted in this environment")
             packet = sock_rx.recv()
             self.assertIsNotNone(packet)
             assert packet is not None
