@@ -36,13 +36,13 @@ python3 -m unittest -v    # run all unit tests
 - `model.py`: reference implementation (`IQ_LUT`, pure-integer `quantize_vector_int`, DCP1 format, DP state frame)
 - `quantize.py`: continuous complex matrices to sparse 32-connection quantization (`build_parameters_from_matrices`, `auto_gain_shift`)
 - `train.py`: external training pipeline (complex ridge regression + quantization + output alignment + discrete local search)
-- `codec.py`: scalar / I-Q sensor encoding and decoding (SPEC §7), differential state frame `DD` (SPEC §9)
-- `cluster.py`: cluster execution connecting multiple 256-element units over CRC16-protected DP frames (SPEC §3)
-- `verify.py`: verification suite for CRC, test vectors, boundedness, perturbation response, and integer consistency (SPEC §10, §12)
+- `codec.py`: scalar / I-Q sensor encoding and decoding, differential state frame `DD` (SPEC §7)
+- `cluster.py`: cluster execution connecting multiple 256-element units over CRC16-protected DP frames (SPEC §2, §7)
+- `verify.py`: verification suite for CRC, test vectors, boundedness, perturbation response, and integer consistency (SPEC §8)
 - `demo.py`: operation demo of the example model, trained model, and 2-unit connection
 - `make_example_params.py`: generation of example order parameters and test vectors
 - `test_model.py`: comprehensive unit tests
-- `SPEC.md`: specification v0.1
+- `SPEC.md`: specification v1.0 (Normative)
 - `params/example.dcp`, `params/example.json`, `test_vectors.json`: example model
 - `params/trained.dcp`, `params/trained.json`, `test_vectors_trained.json`: trained model
 
