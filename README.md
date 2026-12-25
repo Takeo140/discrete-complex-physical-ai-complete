@@ -1,50 +1,50 @@
 # Discrete Complex Physical AI
 
-離散型複素数線形代数型の物理AIモデルの参照実装および学習・検証・通信・複数ユニット拡張を含む初期版パッケージです。
+An initial package containing the reference implementation of a discrete-complex linear-algebra physical AI model, including training, verification, communication, and multi-unit extension.
 
-学習は外で行い、規格化されたパラメータ（DCP1形式・約16KB）を標準ユニットへ載せて、整数演算のみで決定的に推論します。
+Learning is done externally. Standardized parameters (DCP1 format, about 16 KB) are loaded into the standard unit, which performs deterministic inference using integer arithmetic only.
 
-## 仕様の核
+## Core specification
 
-| 項目 | 規格 |
+| Item | Specification |
 |---|---:|
-| 位相 | 16段階、4ビット |
-| 振幅 | 4段階、2ビット |
-| 状態 | 256要素 |
-| 接続 | 1要素あたり32本 |
-| 入力 / 出力 | 各32チャンネル |
-| 重み | 1接続1バイト（遅延1bit / 振幅3bit / 位相4bit） |
-| パラメータ | 16,532バイト（CRC32検証付き） |
+| Phase | 16 levels, 4 bits |
+| Amplitude | 4 levels, 2 bits |
+| State | 256 elements |
+| Connections | 32 per element |
+| Input / output | 32 channels each |
+| Weight | 1 byte per connection (delay 1 bit / amplitude 3 bits / phase 4 bits) |
+| Parameters | 16,532 bytes (with CRC32 verification) |
 
-推論（`use_int_quantizer=True`）は64通りI/Q表引き（`IQ_LUT`）、整数加算、固定小数点接線閾値による位相判定だけで完結します。浮動小数点・`atan2`・除算は推論時に不要です。
+Inference (`use_int_quantizer=True`) is completed with a 64-entry I/Q lookup table (`IQ_LUT`), integer addition, and phase determination by fixed-point tangent thresholds. No floating point, `atan2`, or division is needed at inference time.
 
-## 実行
+## Running
 
-- 推論・通信・検証・クラスタ：標準ライブラリのみ（Python 3.9+）
-- 学習（`train.py`）：NumPy を使用
+- Inference, communication, verification, cluster: standard library only (Python 3.9+)
+- Training (`train.py`): uses NumPy
 
 ```bash
-python3 train.py          # 結合波動予測タスクを外部学習し params/trained.dcp を生成
+python3 train.py          # externally train the coupled-wave prediction task and generate params/trained.dcp
 python3 verify.py params/example.dcp --vectors test_vectors.json
 python3 verify.py params/trained.dcp --vectors test_vectors_trained.json
-python3 demo.py           # 例示モデル・学習済みモデル・2ユニットクラスタのデモ
-python3 -m unittest -v    # 全ユニットテスト実行
+python3 demo.py           # demo of the example model, trained model, and 2-unit cluster
+python3 -m unittest -v    # run all unit tests
 ```
 
-## ファイル構成
+## Files
 
-- `model.py`: 参照実装（`IQ_LUT`、純整数 `quantize_vector_int`、DCP1形式、DP状態フレーム）
-- `quantize.py`: 連続複素数行列 → 稀疏32接続量子化（`build_parameters_from_matrices`, `auto_gain_shift`）
-- `train.py`: 外部学習パイプライン（複素リッジ回帰 + 量子化 + 出力整合 + 離散局所探索）
-- `codec.py`: スカラー/I-Qセンサー符号化・復号（SPEC §7）、差分状態フレーム `DD`（SPEC §9）
-- `cluster.py`: CRC16保護DPフレームで複数256要素ユニットを接続するクラスタ実行（SPEC §3）
-- `verify.py`: CRC・テストベクター・有界性・摂動応答・整数一致性の検証スイート（SPEC §10, §12）
-- `demo.py`: 例示モデル・学習済みモデル・2ユニット接続の動作デモ
-- `make_example_params.py`: 例示用オーダーパラメータとテストベクター生成
-- `test_model.py`: 包括ユニットテスト
-- `SPEC.md`: 仕様書 v0.1
-- `params/example.dcp`, `params/example.json`, `test_vectors.json`: 例示モデル
-- `params/trained.dcp`, `params/trained.json`, `test_vectors_trained.json`: 学習済みモデル
+- `model.py`: reference implementation (`IQ_LUT`, pure-integer `quantize_vector_int`, DCP1 format, DP state frame)
+- `quantize.py`: continuous complex matrices to sparse 32-connection quantization (`build_parameters_from_matrices`, `auto_gain_shift`)
+- `train.py`: external training pipeline (complex ridge regression + quantization + output alignment + discrete local search)
+- `codec.py`: scalar / I-Q sensor encoding and decoding (SPEC §7), differential state frame `DD` (SPEC §9)
+- `cluster.py`: cluster execution connecting multiple 256-element units over CRC16-protected DP frames (SPEC §3)
+- `verify.py`: verification suite for CRC, test vectors, boundedness, perturbation response, and integer consistency (SPEC §10, §12)
+- `demo.py`: operation demo of the example model, trained model, and 2-unit connection
+- `make_example_params.py`: generation of example order parameters and test vectors
+- `test_model.py`: comprehensive unit tests
+- `SPEC.md`: specification v0.1
+- `params/example.dcp`, `params/example.json`, `test_vectors.json`: example model
+- `params/trained.dcp`, `params/trained.json`, `test_vectors_trained.json`: trained model
 
 ## License
 
