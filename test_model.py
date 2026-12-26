@@ -170,8 +170,9 @@ class ModelTests(unittest.TestCase):
         params, metrics = train_coupled_wave_model(
             train_ticks=64, test_ticks=32, refine_rounds=0
         )
-        self.assertGreater(metrics["quantized_test"]["exact_phase_acc"], 0.5)
-        self.assertGreater(metrics["quantized_test"]["phase_within_1bin_acc"], 0.85)
+        self.assertGreater(metrics["refined_test"]["exact_symbol_acc"], 0.55)
+        self.assertGreater(metrics["refined_test"]["exact_phase_acc"], 0.65)
+        self.assertGreater(metrics["refined_test"]["phase_within_1bin_acc"], 0.95)
         with tempfile.TemporaryDirectory() as directory:
             p_path = Path(directory) / "trained.dcp"
             params.save(p_path)
