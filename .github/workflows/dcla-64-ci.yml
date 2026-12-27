@@ -19,3 +19,10 @@ jobs:
         run: |
           gcc -O2 -Wall -Wextra -std=c99 bench_dcla64.c -o bench_dcla64
           ./bench_dcla64
+      - name: Install elan
+        run: curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+      - name: Build Lean proof
+        working-directory: dcla-64/proof
+        run: |
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake build
