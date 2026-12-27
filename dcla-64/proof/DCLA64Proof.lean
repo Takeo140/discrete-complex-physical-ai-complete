@@ -93,7 +93,9 @@ theorem pwTanh_abs_le : Int.natAbs (pwTanh x) ≤ 131072 := by
 theorem pwTanh_identity (h1 : -ONE ≤ x) (h2 : x ≤ ONE) :
     pwTanh x = x := by
   unfold pwTanh pwTanhPos ONE at *
-  split_ifs <;> omega
+  by_cases hx : x < 0
+  · rw [if_pos hx, if_pos (by omega : -x ≤ 65536)]; omega
+  · rw [if_neg hx, if_pos (by omega : x ≤ 65536)]
 
 /-- Encode a signed 32-bit value as a natural in `[0, 2^32)`. -/
 def encode32 (x : Int) : Nat := (x + 2147483648).toNat
@@ -137,7 +139,7 @@ theorem pack_unpack_re (hr1 : -2147483648 ≤ re) (hr2 : re ≤ 2147483647)
   have him := encode32_lt hi1 hi2
   have hdiv : (encode32 re * 4294967296 + encode32 im) / 4294967296
       = encode32 re := by
-    rw [Nat.add_comm, Nat.add_mul_div_left _ _ (by norm_num),
+    rw [Nat.add_comm, Nat.mul_comm (encode32 re) 4294967296, Nat.add_mul_div_left _ _ (by omega),
       Nat.div_eq_of_lt him, Nat.zero_add]
   rw [hdiv]
   exact decode32_encode32 hr1 hr2
@@ -149,7 +151,7 @@ theorem pack_unpack_im (hr1 : -2147483648 ≤ re) (hr2 : re ≤ 2147483647)
   have him := encode32_lt hi1 hi2
   have hmod : (encode32 re * 4294967296 + encode32 im) % 4294967296
       = encode32 im := by
-    rw [Nat.add_comm, Nat.add_mul_mod_self_left,
+    rw [Nat.add_comm, Nat.mul_comm (encode32 re) 4294967296, Nat.add_mul_mod_self_left,
       Nat.mod_eq_of_lt him]
   rw [hmod]
   exact decode32_encode32 hi1 hi2
