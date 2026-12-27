@@ -1,0 +1,20 @@
+name: dcla-64 CI
+on:
+  push:
+    paths: ["dcla-64/**", ".github/workflows/dcla-64-ci.yml"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dcla-64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python tests and demo
+        run: |
+          python3 -m unittest test_dcla_ai_64bit -v
+          python3 dcla_ai_64bit.py demo
+      - name: C99 build and bench
+        run: |
+          gcc -O2 -Wall -Wextra -std=c99 bench_dcla64.c -o bench_dcla64
+          ./bench_dcla64
