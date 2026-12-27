@@ -2,6 +2,7 @@ name: dcla-64 CI
 on:
   push:
     paths: ["dcla-64/**", ".github/workflows/dcla-64-ci.yml"]
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
