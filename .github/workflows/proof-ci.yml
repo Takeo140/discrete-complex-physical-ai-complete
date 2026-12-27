@@ -1,0 +1,17 @@
+name: proof CI
+on:
+  push:
+    paths: ["proof/**", ".github/workflows/proof-ci.yml"]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+      - name: Build Lean proof
+        working-directory: proof
+        run: |
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake build
