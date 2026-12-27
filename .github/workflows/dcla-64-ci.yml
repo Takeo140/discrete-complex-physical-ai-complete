@@ -3,9 +3,18 @@ on:
   push:
     paths: ["dcla-64/**", ".github/workflows/dcla-64-ci.yml"]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: dcla-64
