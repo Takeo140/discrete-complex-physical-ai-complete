@@ -52,3 +52,8 @@ python3 -m unittest -v    # run all unit tests
 ## License
 
 Apache-2.0
+
+## Proof
+Machine-checked invariants of the arithmetic core are in [proof/](proof/README.md). Learning and accuracy are measured, not proved.
+
+
