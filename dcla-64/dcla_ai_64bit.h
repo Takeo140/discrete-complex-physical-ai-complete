@@ -1,15 +1,13 @@
-/* Single-header C99 reference implementation for DCLA-AI-64 v1.1.
+/* Single-header C99 reference engine for DCLA-AI-64 v2.0.
  *
  * Word layout (uint64_t):
  *   bits [63:32] = re (signed int32 Q16.16)
  *   bits [31:0]  = im (signed int32 Q16.16)
  *
- * Accumulation:
- *   Signed 64-bit saturating fixed-point MAC (no wraparound).
- *   Note: each int32*int32 product fits in signed 64-bit range (except INT32_MIN*INT32_MIN
- *   subtracted/added at boundaries); intermediate complex products and running sums are
- *   explicitly saturated to [INT64_MIN, INT64_MAX] using __int128 when available, or
- *   portable overflow-checked int64 arithmetic otherwise.
+ * Arithmetic:
+ *   Saturating signed 64-bit fixed-point MAC (no wraparound).
+ *   Optional pure-integer piecewise-linear soft saturation (nonlinear_mode = 1).
+ *   Bit-exact parity with dcla_ai_64bit.py across both modes (0 = linear, 1 = pw_tanh_q16).
  */
 #ifndef DCLA_AI_64BIT_H
 #define DCLA_AI_64BIT_H
@@ -18,6 +16,8 @@
 #include <stddef.h>
 
 #define DCLA64_FRAC_BITS 16
+#define DCLA64_ONE_Q16   ((int32_t)(1 << DCLA64_FRAC_BITS))
+#define DCLA64_TWO_Q16   ((int32_t)(2 * DCLA64_ONE_Q16))
 
 static inline int32_t dcla64_sat32(int64_t x) {
     if (x < (int64_t)INT32_MIN) return INT32_MIN;
@@ -46,30 +46,55 @@ static inline void dcla64_unpack(uint64_t w, int32_t *re_q16, int32_t *im_q16) {
     *im_q16 = (int32_t)(uint32_t)(w & 0xFFFFFFFFu);
 }
 
-static inline uint64_t dcla64_round_shift_sat(int64_t acc_re, int64_t acc_im, int *overflow_count) {
-    /* Match Python arithmetic right-shift on (acc + 2^(FRAC-1)) >> FRAC_BITS */
+static inline int32_t dcla64_pw_tanh_q16(int32_t x) {
+    int neg = (x < 0);
+    int64_t ax = neg ? -(int64_t)x : (int64_t)x;
+    int64_t y;
+    if (ax <= DCLA64_ONE_Q16) {
+        y = ax;
+    } else if (ax <= DCLA64_TWO_Q16) {
+        y = DCLA64_ONE_Q16 + ((ax - DCLA64_ONE_Q16) >> 1);
+    } else {
+        y = DCLA64_ONE_Q16 + (DCLA64_ONE_Q16 >> 1) + ((ax - DCLA64_TWO_Q16) >> 3);
+        if (y > DCLA64_TWO_Q16) y = DCLA64_TWO_Q16;
+    }
+    return (int32_t)(neg ? -y : y);
+}
+
+static inline int64_t dcla64_asr_floor16(int64_t s) {
+    const int64_t denom = (int64_t)1 << DCLA64_FRAC_BITS;
+    if (s >= 0) return s / denom;
+    return -((-s + (denom - 1)) / denom);
+}
+
+static inline uint64_t dcla64_round_shift_sat(
+    int64_t acc_re, int64_t acc_im, int nonlinear_mode, int *overflow_count
+) {
     int64_t bias = (int64_t)1 << (DCLA64_FRAC_BITS - 1);
-    int64_t sr = dcla64_sat64_add(acc_re, bias);
-    int64_t si = dcla64_sat64_add(acc_im, bias);
-    int64_t r = (sr >= 0) ? (sr / ((int64_t)1 << DCLA64_FRAC_BITS))
-                          : -((-sr + (((int64_t)1 << DCLA64_FRAC_BITS) - 1)) / ((int64_t)1 << DCLA64_FRAC_BITS));
-    int64_t i = (si >= 0) ? (si / ((int64_t)1 << DCLA64_FRAC_BITS))
-                          : -((-si + (((int64_t)1 << DCLA64_FRAC_BITS) - 1)) / ((int64_t)1 << DCLA64_FRAC_BITS));
+    int64_t r = dcla64_asr_floor16(dcla64_sat64_add(acc_re, bias));
+    int64_t i = dcla64_asr_floor16(dcla64_sat64_add(acc_im, bias));
     if (r < (int64_t)INT32_MIN || r > (int64_t)INT32_MAX ||
         i < (int64_t)INT32_MIN || i > (int64_t)INT32_MAX) {
         if (overflow_count) (*overflow_count)++;
     }
-    return dcla64_pack(dcla64_sat32(r), dcla64_sat32(i));
+    int32_t re32 = dcla64_sat32(r);
+    int32_t im32 = dcla64_sat32(i);
+    if (nonlinear_mode == 1) {
+        re32 = dcla64_pw_tanh_q16(re32);
+        im32 = dcla64_pw_tanh_q16(im32);
+    }
+    return dcla64_pack(re32, im32);
 }
 
 static inline int dcla64_step(
     size_t n_state,
     size_t n_input,
-    const uint64_t *W,      /* row-major [n_state * n_state] */
-    const uint64_t *B,      /* row-major [n_state * n_input] */
-    uint64_t *state,        /* [n_state], updated in place */
-    uint64_t *scratch_next, /* [n_state] */
-    const uint64_t *inputs, /* [n_input] */
+    const uint64_t *W,
+    const uint64_t *B,
+    uint64_t *state,
+    uint64_t *scratch_next,
+    const uint64_t *inputs,
+    int nonlinear_mode,
     int *overflow_count
 ) {
     int activity = 0;
@@ -104,7 +129,7 @@ static inline int dcla64_step(
             acc_im = dcla64_sat64_add(acc_im, pi);
             activity++;
         }
-        scratch_next[i] = dcla64_round_shift_sat(acc_re, acc_im, overflow_count);
+        scratch_next[i] = dcla64_round_shift_sat(acc_re, acc_im, nonlinear_mode, overflow_count);
     }
     for (size_t i = 0; i < n_state; ++i) {
         state[i] = scratch_next[i];
