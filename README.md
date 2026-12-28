@@ -57,3 +57,13 @@ Apache-2.0
 Machine-checked invariants of the arithmetic core are in [proof/](proof/README.md). Learning and accuracy are measured, not proved.
 
 
+
+
+## Maintenance Status & Disclaimer
+
+This repository is published **as-is for archival and reference purposes only**. It is not actively maintained and will not receive future updates.
+
+- **Issues & Pull Requests:** Not accepted. Bug reports, feature requests, and PRs will not be reviewed or merged.
+- **Provenance & Verification:** Code and documentation in this repository include AI-generated content. Real-world physical behavior and safety constraints have not been verified.
+- **Liability:** Provided "AS IS" without warranty of any kind. Use, modify, and redistribute at your own risk. You are free to fork this repository and continue development independently.
+- **License:** Apache License 2.0
